@@ -20,9 +20,7 @@ class LiveHomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 20,),
             ElevatedButton(
-              onPressed: () {
-                // TODO: Audience screen pe le jaao
-              },
+              onPressed: () => context.pushNamed(RouteNames.audience),
               child: const Text(AppStrings.joinLiveAudience),
             ),
 

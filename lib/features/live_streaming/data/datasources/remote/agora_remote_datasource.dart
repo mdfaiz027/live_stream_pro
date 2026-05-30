@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter/cupertino.dart';
 import '../../../../../core/constants/app_strings.dart';
@@ -7,10 +9,40 @@ import '../../../../../core/constants/app_strings.dart';
 class AgoraRemoteDatasource {
   RtcEngine? _engine; // Main Agora engine instance
 
+  /// Controller to broadcast remote user IDs when they join the channel.
+  final StreamController<int> _remoteUserController =
+      StreamController<int>.broadcast();
+
+  final StreamController<int> _remoteUserLeftController =
+      StreamController<int>.broadcast();
+
+  /// Public stream that exposes the remote user join events.
+  Stream<int> get onRemoteUserJoined => _remoteUserController.stream;
+
+  /// Public stream that exposes the remote user leave events.
+  Stream<int> get onRemoteUserLeft => _remoteUserLeftController.stream;
+
   /// Initializes and sets up the Agora Engine.
   Future<void> initialize(String appId) async {
     _engine = createAgoraRtcEngine();
     await _engine!.initialize(RtcEngineContext(appId: appId));
+
+    // Enable video module
+    await _engine!.enableVideo();
+    await _engine!.enableAudio();
+
+    // Event handler for remote user
+    _engine!.registerEventHandler(
+      RtcEngineEventHandler(
+        onUserJoined: (connection, remoteUid, elapsed) {
+          _remoteUserController.add(remoteUid);
+        },
+        onUserOffline: (connection, remoteUid, reason) {
+          _remoteUserLeftController.add(remoteUid);
+        },
+      ),
+    );
+
     debugPrint(AppStrings.engineInitialized);
   }
 
@@ -22,9 +54,12 @@ class AgoraRemoteDatasource {
       clientRoleType: isHost
           ? ClientRoleType.clientRoleBroadcaster
           : ClientRoleType.clientRoleAudience,
-      publishCameraTrack: isHost, // Host shares camera
-      publishMicrophoneTrack: isHost, // Host shares microphone
-      autoSubscribeAudio: true, // Subscribe to all audio streams
+      publishCameraTrack: isHost,
+      // Host shares camera
+      publishMicrophoneTrack: isHost,
+      // Host shares microphone
+      autoSubscribeAudio: true,
+      // Subscribe to all audio streams
       autoSubscribeVideo: true, // Subscribe to all video streams
     );
 

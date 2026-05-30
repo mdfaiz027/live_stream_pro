@@ -37,5 +37,11 @@ class AgoraRepositoryImpl implements AgoraRepository {
   }
 
   @override
+  Stream<int> get onRemoteUserJoined => remoteDatasource.onRemoteUserJoined;
+
+  @override
+  Stream<int> get onRemoteUserLeft => remoteDatasource.onRemoteUserLeft;
+
+  @override
   get engine => remoteDatasource.engine;
 }

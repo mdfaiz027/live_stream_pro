@@ -14,6 +14,12 @@ abstract class AgoraRepository {
   /// Requirement to clean up resources and dispose of the engine.
   Future<void> disposeEngine();
 
+  // Stream for remote user to join (UID)
+  Stream<int> get onRemoteUserJoined;
+
+  // Stream for remote user to leave (UID)
+  Stream<int> get onRemoteUserLeft;
+
   /// Returns the current RtcEngine instance.
   dynamic get engine;
 }
