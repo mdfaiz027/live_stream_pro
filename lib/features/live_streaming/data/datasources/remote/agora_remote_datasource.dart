@@ -1,5 +1,6 @@
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter/cupertino.dart';
+import '../../../../../core/constants/app_strings.dart';
 
 /// AgoraRemoteDatasource is the actual "Worker".
 /// It belongs to the Data Layer and communicates directly with the Agora SDK.
@@ -10,7 +11,7 @@ class AgoraRemoteDatasource {
   Future<void> initialize(String appId) async {
     _engine = createAgoraRtcEngine();
     await _engine!.initialize(RtcEngineContext(appId: appId));
-    debugPrint('Agora Engine Initialized');
+    debugPrint(AppStrings.engineInitialized);
   }
 
   /// Core logic for joining a channel.

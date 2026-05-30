@@ -35,4 +35,7 @@ class AgoraRepositoryImpl implements AgoraRepository {
     // Ensures resources are cleaned up in the datasource.
     remoteDatasource.dispose();
   }
+
+  @override
+  get engine => remoteDatasource.engine;
 }

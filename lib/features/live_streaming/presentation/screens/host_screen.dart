@@ -1,0 +1,126 @@
+import 'package:agora_rtc_engine/agora_rtc_engine.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/constants/app_strings.dart';
+import '../providers/host_notifier.dart';
+
+class HostScreen extends ConsumerStatefulWidget {
+  const HostScreen({super.key});
+
+  @override
+  ConsumerState<HostScreen> createState() => _HostScreenState();
+}
+
+class _HostScreenState extends ConsumerState<HostScreen> {
+  final TextEditingController _channelController = TextEditingController();
+
+  @override
+  void dispose() {
+    _channelController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hostState = ref.watch(hostProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text(AppStrings.hostScreenTitle)),
+      body: Column(
+        children: [
+          // Local video area
+          Expanded(
+            child: hostState.isLive
+                ? AgoraVideoView(
+                    controller: VideoViewController(
+                      rtcEngine: ref.read(agoraRepositoryProvider).engine,
+                      canvas: const VideoCanvas(uid: 0),
+                    ),
+                  )
+                : Center(
+              child: hostState.isLoading
+                  ? const Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text(AppStrings.starting),
+                ],
+              )
+                  : const Text(
+                AppStrings.enterChannelName,
+                style: TextStyle(fontSize: 16),
+              ),
+            ),
+          ),
+          // Error message
+          if (hostState.errorMessage != null)
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Text(
+                hostState.errorMessage!,
+                style: const TextStyle(color: Colors.red),
+              ),
+            ),
+          // Controls
+          if (!hostState.isLive) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: TextField(
+                controller: _channelController,
+                decoration: const InputDecoration(
+                  labelText: AppStrings.channelNameLabel,
+                  hintText: AppStrings.channelNameHint,
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () {
+                final channel = _channelController.text.trim();
+                if (channel.isNotEmpty) {
+                  ref.read(hostProvider.notifier).startStream(channel);
+                }
+              },
+              icon: const Icon(Icons.live_tv),
+              label: const Text(AppStrings.goLiveButton),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 14),
+              ),
+            ),
+          ] else ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text(
+                  AppStrings.liveIndicator,
+                  style: TextStyle(
+                    color: Colors.red,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(width: 20),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    ref.read(hostProvider.notifier).endStream();
+                  },
+                  icon: const Icon(Icons.stop),
+                  label: const Text(AppStrings.endStreamButton),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.grey[800],
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 30),
+        ],
+      ),
+    );
+  }
+}

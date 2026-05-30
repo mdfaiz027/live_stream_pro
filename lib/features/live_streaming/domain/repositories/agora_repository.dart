@@ -13,4 +13,7 @@ abstract class AgoraRepository {
   
   /// Requirement to clean up resources and dispose of the engine.
   Future<void> disposeEngine();
+
+  /// Returns the current RtcEngine instance.
+  dynamic get engine;
 }

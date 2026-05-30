@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/constants/app_strings.dart';
+import '../../../../core/routes/route_names.dart';
 
 class LiveHomeScreen extends StatelessWidget {
   const LiveHomeScreen({super.key});
@@ -6,23 +9,21 @@ class LiveHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Live Streaming')),
+      appBar: AppBar(title: const Text(AppStrings.homeTitle)),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             ElevatedButton(
-              onPressed: () {
-                // TODO: Host screen pe le jaao
-              },
-              child: const Text('Go Live (Host)'),
+              onPressed: () => context.pushNamed(RouteNames.host),
+              child: const Text(AppStrings.goLiveHost),
             ),
-            SizedBox(height: 20,),
+            const SizedBox(height: 20,),
             ElevatedButton(
               onPressed: () {
                 // TODO: Audience screen pe le jaao
               },
-              child: const Text('Join Live (Audience)'),
+              child: const Text(AppStrings.joinLiveAudience),
             ),
 
           ],
