@@ -1,0 +1,16 @@
+/// AgoraRepository acts as a "Contract" or "Interface".
+/// It only defines the method signatures without any implementation details.
+/// This is part of the Domain Layer, defining the business rules for live streaming.
+abstract class AgoraRepository {
+  /// Requirement to initialize the Agora engine.
+  Future<void> initializeEngine(String appId);
+  
+  /// Requirement to join a channel as either a Host or an Audience member.
+  Future<void> joinChannel({required String channelName, required bool isHost});
+  
+  /// Requirement to leave the current channel.
+  Future<void> leaveChannel();
+  
+  /// Requirement to clean up resources and dispose of the engine.
+  Future<void> disposeEngine();
+}

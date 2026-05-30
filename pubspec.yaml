@@ -37,6 +37,8 @@ dependencies:
   flutter_riverpod: ^3.3.1
   get_it: ^8.0.2
   dartz: ^0.10.1
+  agora_rtc_engine: ^6.6.3
+  permission_handler: ^12.0.2
 
 dev_dependencies:
   flutter_test:
