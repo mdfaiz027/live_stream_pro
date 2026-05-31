@@ -19,7 +19,7 @@ class AppStrings {
   static const String endStreamButton = 'End Stream';
 
   // Errors & Messages
-  static const String agoraAppIdMissing = 'Agora App ID is missing. Please check your config.json';
+  static const String agoraAppIdMissing = 'Agora App ID is missing. Please check your .env file';
   static const String failedToStartStream = 'Failed to start stream: ';
   static const String permissionDenied = 'Camera & Microphone permissions are required.';
   static const String errorEndingStream = 'Error ending stream: ';

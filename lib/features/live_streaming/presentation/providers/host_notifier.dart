@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../domain/repositories/agora_repository.dart';
@@ -70,8 +71,8 @@ class HostNotifier extends Notifier<HostState> {
 
     if (cameraStatus.isGranted && micStatus.isGranted) {
       try {
-        // Fetching App ID from config.json via --dart-define-from-file
-        const appId = String.fromEnvironment('AGORA_APP_ID');
+        // Fetching App ID from .env file
+        final appId = dotenv.env['AGORA_APP_ID'] ?? '';
 
         if (appId.isEmpty) {
           throw AppStrings.agoraAppIdMissing;
