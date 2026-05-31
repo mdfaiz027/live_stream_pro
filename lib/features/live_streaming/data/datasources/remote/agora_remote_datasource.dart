@@ -3,11 +3,17 @@ import 'dart:async';
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter/cupertino.dart';
 import '../../../../../core/constants/app_strings.dart';
+import '../../../domain/entities/rtmp_status.dart';
 
 /// AgoraRemoteDatasource is the actual "Worker".
-/// It belongs to the Data Layer and communicates directly with the Agora SDK.
 class AgoraRemoteDatasource {
   RtcEngine? _engine; // Main Agora engine instance
+  String? _currentRtmpUrl;
+
+  final StreamController<RtmpStatus> _rtmpStatusController =
+      StreamController<RtmpStatus>.broadcast();
+
+  Stream<RtmpStatus> get onRtmpStatusChanged => _rtmpStatusController.stream;
 
   /// Controller to broadcast remote user IDs when they join the channel.
   final StreamController<int> _remoteUserController =
@@ -39,6 +45,16 @@ class AgoraRemoteDatasource {
         },
         onUserOffline: (connection, remoteUid, reason) {
           _remoteUserLeftController.add(remoteUid);
+        },
+        onRtmpStreamingStateChanged: (url, state, errCode) {
+          debugPrint('🎥 RTMP state changed: state=$state, errorCode=$errCode, url=$url');
+          if (state == RtmpStreamPublishState.rtmpStreamPublishStateRunning) {
+            _rtmpStatusController.add(RtmpStatus.connected);
+          } else if (state == RtmpStreamPublishState.rtmpStreamPublishStateFailure) {
+            _rtmpStatusController.add(RtmpStatus.failed);
+          } else if (state == RtmpStreamPublishState.rtmpStreamPublishStateIdle) {
+            _rtmpStatusController.add(RtmpStatus.idle);
+          }
         },
       ),
     );
@@ -82,10 +98,71 @@ class AgoraRemoteDatasource {
     await _engine?.stopPreview();
   }
 
+  Future<void> startRtmpStream(String rtmpUrl) async {
+    if (_engine == null) throw Exception('Engine not initialized');
+
+    // First, try direct push (without transcoding)
+    try {
+      await _engine!.startRtmpStreamWithoutTranscoding(rtmpUrl);
+      _currentRtmpUrl = rtmpUrl;
+      return;
+    } catch (e) {
+      debugPrint('Direct RTMP failed, falling back to transcoding: $e');
+    }
+
+    // Fallback: use transcoding with default 640x360 settings
+    final transcodingConfig = LiveTranscoding(
+      width: 640,
+      height: 360,
+      videoBitrate: 400,
+      videoFramerate: 15,
+      lowLatency: false,
+      videoGop: 30,
+      videoCodecProfile: VideoCodecProfileType.videoCodecProfileBaseline,
+      transcodingUsers: [
+        TranscodingUser(
+          uid: 0,
+          x: 0,
+          y: 0,
+          width: 640,
+          height: 360,
+          zOrder: 0,
+          alpha: 1.0,
+          audioChannel: 0,
+        ),
+      ],
+      backgroundColor: 0x000000,
+      metadata: '',
+    );
+
+    await _engine!.startRtmpStreamWithTranscoding(
+        url: rtmpUrl, transcoding: transcodingConfig);
+    _currentRtmpUrl = rtmpUrl;
+  }
+
+  Future<void> stopRtmpStream() async {
+    if (_engine == null) throw Exception('Engine not initialized');
+    if (_currentRtmpUrl == null) return; // nothing to stop
+    await _engine!.stopRtmpStream(_currentRtmpUrl!);
+    _currentRtmpUrl = null;
+  }
+
+  Future<void> updateRtmpUrl(String newUrl) async {
+    if (_engine == null) throw Exception('Engine not initialized');
+    // Stop old stream
+    if (_currentRtmpUrl != null) {
+      await _engine!.stopRtmpStream(_currentRtmpUrl!);
+    }
+    // Start new stream
+    await _engine!.startRtmpStreamWithoutTranscoding(newUrl);
+    _currentRtmpUrl = newUrl;
+  }
+
   /// Frees up resources when the app is closed or the engine is no longer needed.
   void dispose() {
     _engine?.release();
     _engine = null;
+    _rtmpStatusController.close();
   }
 
   /// Getter to expose the engine instance to the UI layer if needed.

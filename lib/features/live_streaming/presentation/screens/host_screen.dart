@@ -13,6 +13,7 @@ class HostScreen extends ConsumerStatefulWidget {
 
 class _HostScreenState extends ConsumerState<HostScreen> {
   final TextEditingController _channelController = TextEditingController();
+  String? _selectedPlatform;
 
   @override
   void dispose() {
@@ -22,7 +23,7 @@ class _HostScreenState extends ConsumerState<HostScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hostState = ref.watch(hostProvider);
+    final hostState = ref.watch(hostStateProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.hostScreenTitle)),
@@ -38,20 +39,20 @@ class _HostScreenState extends ConsumerState<HostScreen> {
                     ),
                   )
                 : Center(
-              child: hostState.isLoading
-                  ? const Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text(AppStrings.starting),
-                ],
-              )
-                  : const Text(
-                AppStrings.enterChannelName,
-                style: TextStyle(fontSize: 16),
-              ),
-            ),
+                    child: hostState.isLoading
+                        ? const Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircularProgressIndicator(),
+                              SizedBox(height: 16),
+                              Text(AppStrings.starting),
+                            ],
+                          )
+                        : const Text(
+                            AppStrings.enterChannelName,
+                            style: TextStyle(fontSize: 16),
+                          ),
+                  ),
           ),
           // Error message
           if (hostState.errorMessage != null)
@@ -80,7 +81,7 @@ class _HostScreenState extends ConsumerState<HostScreen> {
               onPressed: () {
                 final channel = _channelController.text.trim();
                 if (channel.isNotEmpty) {
-                  ref.read(hostProvider.notifier).startStream(channel);
+                  ref.read(hostStateProvider.notifier).startStream(channel);
                 }
               },
               icon: const Icon(Icons.live_tv),
@@ -88,10 +89,70 @@ class _HostScreenState extends ConsumerState<HostScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.red,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 40, vertical: 14),
               ),
             ),
           ] else ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _selectedPlatform,
+                      hint: const Text('Select Platform'),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'facebook',
+                          child: Text('Facebook Live'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'restream',
+                          child: Text('Restream'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedPlatform = value;
+                        });
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  if (hostState.crossLiveStatus == CrossLiveStatus.connected)
+                    ElevatedButton(
+                      onPressed: () =>
+                          ref.read(hostStateProvider.notifier).stopCrossLive(),
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.orange),
+                      child: const Text('Stop'),
+                    )
+                  else
+                    ElevatedButton(
+                      onPressed: _selectedPlatform != null
+                          ? () {
+                              if (_selectedPlatform == 'facebook') {
+                                ref
+                                    .read(hostStateProvider.notifier)
+                                    .startFacebookLive();
+                              } else if (_selectedPlatform == 'restream') {
+                                ref
+                                    .read(hostStateProvider.notifier)
+                                    .startRestreamLive();
+                              }
+                            }
+                          : null,
+                      style:
+                          ElevatedButton.styleFrom(backgroundColor: Colors.blue),
+                      child: const Text('Start'),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            _buildCrossLiveStatus(hostState.crossLiveStatus),
+            const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -106,7 +167,7 @@ class _HostScreenState extends ConsumerState<HostScreen> {
                 const SizedBox(width: 20),
                 ElevatedButton.icon(
                   onPressed: () {
-                    ref.read(hostProvider.notifier).endStream();
+                    ref.read(hostStateProvider.notifier).endStream();
                   },
                   icon: const Icon(Icons.stop),
                   label: const Text(AppStrings.endStreamButton),
@@ -122,5 +183,22 @@ class _HostScreenState extends ConsumerState<HostScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildCrossLiveStatus(CrossLiveStatus status) {
+    final platformName = _selectedPlatform == 'facebook' ? 'Facebook' : 'Restream';
+    switch (status) {
+      case CrossLiveStatus.idle:
+        return Text('$platformName: Not started');
+      case CrossLiveStatus.connecting:
+        return Text('$platformName: Connecting...',
+            style: const TextStyle(color: Colors.orange));
+      case CrossLiveStatus.connected:
+        return Text('$platformName: Live ✅',
+            style: const TextStyle(color: Colors.green));
+      case CrossLiveStatus.failed:
+        return Text('$platformName: Failed ❌',
+            style: const TextStyle(color: Colors.red));
+    }
   }
 }
