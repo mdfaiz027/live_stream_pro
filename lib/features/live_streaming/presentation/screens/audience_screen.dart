@@ -2,6 +2,7 @@ import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/audience_notifier.dart';
+import '../widgets/audience_status_banner.dart';
 
 class AudienceScreen extends ConsumerStatefulWidget {
   const AudienceScreen({super.key});
@@ -27,29 +28,17 @@ class _AudienceScreenState extends ConsumerState<AudienceScreen> {
       appBar: AppBar(title: const Text('Join Live Stream')),
       body: Column(
         children: [
+          const AudienceStatusBanner(),
           // Video area
           Expanded(
             child: audState.isJoined
                 ? (audState.remoteUid != null
-                    ? Stack(
-                        children: [
-                          AgoraVideoView(
-                            controller: VideoViewController.remote(
-                              rtcEngine: ref.read(audienceProvider.notifier).repository.engine!,
-                              canvas: VideoCanvas(uid: audState.remoteUid),
-                              connection: RtcConnection(channelId: audState.channelName),
-                            ),
-                          ),
-                          Positioned(
-                            top: 10,
-                            right: 10,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              color: Colors.black54,
-                              child: const Text('👀 Watching LIVE', style: TextStyle(color: Colors.white)),
-                            ),
-                          ),
-                        ],
+                    ? AgoraVideoView(
+                        controller: VideoViewController.remote(
+                          rtcEngine: ref.read(audienceProvider.notifier).repository.engine!,
+                          canvas: VideoCanvas(uid: audState.remoteUid),
+                          connection: RtcConnection(channelId: audState.channelName),
+                        ),
                       )
                     : const Center(
                         child: Column(
@@ -101,7 +90,7 @@ class _AudienceScreenState extends ConsumerState<AudienceScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Text('👀 Watching LIVE', style: TextStyle(fontSize: 16)),
+                const Text('👀 Connected', style: TextStyle(fontSize: 16)),
                 const SizedBox(width: 20),
                 ElevatedButton.icon(
                   onPressed: () => ref.read(audienceProvider.notifier).leaveChannel(),

@@ -5,7 +5,6 @@ import 'dart:async';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../domain/repositories/agora_repository.dart';
-import '../../domain/entities/rtmp_status.dart';
 
 /// Provider for [AgoraRepository] to keep it accessible via Riverpod's 'ref'.
 /// Uses the Service Locator (sl) to fetch the repository instance.
@@ -27,14 +26,16 @@ class HostState {
   final String? errorMessage;
 
   final CrossLiveStatus crossLiveStatus;
-  final String? rtmpUrl; // current RTMP URL
+  final String? platform; // 'facebook' or 'restream'
+  final String? channelName;
 
   const HostState({
     this.isLive = false,
     this.isLoading = false,
     this.errorMessage,
     this.crossLiveStatus = CrossLiveStatus.idle,
-    this.rtmpUrl, // current RTMP URL
+    this.platform,
+    this.channelName,
   });
 
   /// Creates a copy of the current state with updated fields.
@@ -43,14 +44,16 @@ class HostState {
     bool? isLoading,
     String? errorMessage,
     CrossLiveStatus? crossLiveStatus,
-    String? rtmpUrl,
+    String? platform,
+    String? channelName,
   }) {
     return HostState(
       isLive: isLive ?? this.isLive,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage,
       crossLiveStatus: crossLiveStatus ?? this.crossLiveStatus,
-      rtmpUrl: rtmpUrl ?? this.rtmpUrl,
+      platform: platform ?? this.platform,
+      channelName: channelName ?? this.channelName,
     );
   }
 }
@@ -58,155 +61,126 @@ class HostState {
 /// Notifier responsible for managing the [HostState] and interacting with [AgoraRepository].
 class HostNotifier extends Notifier<HostState> {
   late final AgoraRepository _repository;
-  StreamSubscription<RtmpStatus>? _rtmpSubscription;
+  Timer? _statusTimer;
 
-  /// Initializes the [HostState] and the [AgoraRepository].
-  /// Sets up cleanup logic to dispose of the Agora engine when the provider is destroyed.
   @override
   HostState build() {
-    // Initialize repository from service locator
     _repository = sl<AgoraRepository>();
 
-    // Register a cleanup listener to dispose the engine when the notifier is disposed
     ref.onDispose(() {
-      _rtmpSubscription?.cancel();
-      _repository.stopRtmpStream();
+      _statusTimer?.cancel();
       _repository.disposeEngine();
     });
 
-    return const HostState(); // Initial default state
+    return const HostState();
   }
 
   /// Handles the logic to start a live stream.
   Future<void> startStream(String channelName) async {
-    state = state.copyWith(isLoading: true, errorMessage: null);
+    state = state.copyWith(isLoading: true, errorMessage: null, channelName: channelName);
 
-    // Request necessary permissions before starting the stream
     final cameraStatus = await Permission.camera.request();
     final micStatus = await Permission.microphone.request();
 
     if (cameraStatus.isGranted && micStatus.isGranted) {
       try {
-        // Fetching App ID from .env file
         final appId = dotenv.env['AGORA_APP_ID'] ?? '';
+        if (appId.isEmpty) throw AppStrings.agoraAppIdMissing;
 
-        if (appId.isEmpty) {
-          throw AppStrings.agoraAppIdMissing;
-        }
-
-        // Initialize engine and join the channel
         await _repository.initializeEngine(appId);
         await _repository.joinChannel(channelName: channelName, isHost: true);
 
         state = state.copyWith(isLive: true, isLoading: false);
       } catch (e) {
-        state = state.copyWith(
-          isLoading: false,
-          errorMessage: '${AppStrings.failedToStartStream}$e',
-        );
+        state = state.copyWith(isLoading: false, errorMessage: '${AppStrings.failedToStartStream}$e');
       }
     } else {
-      // Handle denied permissions
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: AppStrings.permissionDenied,
-      );
+      state = state.copyWith(isLoading: false, errorMessage: AppStrings.permissionDenied);
     }
   }
 
   /// Handles the logic to end the current live stream.
   Future<void> endStream() async {
-    // Stop cross-live if active
-    await stopCrossLive();
+    if (state.channelName != null) {
+      await stopCrossLive();
+    }
 
     try {
       await _repository.leaveChannel();
-      state = state.copyWith(
-        isLive: false,
-        isLoading: false,
-        errorMessage: null,
-      );
+      state = state.copyWith(isLive: false, isLoading: false, errorMessage: null, channelName: null);
     } catch (e) {
-      // Even if leaving fails, we reset the local state
-      state = state.copyWith(
-        isLive: false,
-        isLoading: false,
-        errorMessage: '${AppStrings.errorEndingStream}$e',
-      );
+      state = state.copyWith(isLive: false, isLoading: false, errorMessage: '${AppStrings.errorEndingStream}$e');
     }
   }
 
   Future<void> startFacebookLive() async {
-    if (!state.isLive) {
-      state = state.copyWith(errorMessage: 'You must go live first');
-      return;
-    }
-
-    state = state.copyWith(crossLiveStatus: CrossLiveStatus.connecting, errorMessage: null);
-
-    try {
-      await _rtmpSubscription?.cancel();
-      _rtmpSubscription = _repository.onRtmpStatusChanged.listen((status) {
-        if (status == RtmpStatus.connected) {
-          state = state.copyWith(crossLiveStatus: CrossLiveStatus.connected);
-        } else if (status == RtmpStatus.failed) {
-          state = state.copyWith(
-            crossLiveStatus: CrossLiveStatus.failed,
-            errorMessage: 'Facebook Live streaming failed',
-          );
-        } else if (status == RtmpStatus.idle) {
-          state = state.copyWith(crossLiveStatus: CrossLiveStatus.idle);
-        }
-      });
-
-      await _repository.startFacebookLive();
-    } catch (e) {
-      state = state.copyWith(
-        crossLiveStatus: CrossLiveStatus.failed,
-        errorMessage: 'Facebook Live failed: $e',
-      );
-    }
+    await _startCrossLive('facebook');
   }
 
   Future<void> startRestreamLive() async {
-    if (!state.isLive) {
+    await _startCrossLive('restream');
+  }
+
+  Future<void> _startCrossLive(String platform) async {
+    if (!state.isLive || state.channelName == null) {
       state = state.copyWith(errorMessage: 'You must go live first');
       return;
     }
 
-    state = state.copyWith(
-        crossLiveStatus: CrossLiveStatus.connecting, errorMessage: null);
+    state = state.copyWith(crossLiveStatus: CrossLiveStatus.connecting, errorMessage: null, platform: platform);
 
     try {
-      await _rtmpSubscription?.cancel();
-      _rtmpSubscription = _repository.onRtmpStatusChanged.listen((status) {
-        if (status == RtmpStatus.connected) {
-          state = state.copyWith(crossLiveStatus: CrossLiveStatus.connected);
-        } else if (status == RtmpStatus.failed) {
-          state = state.copyWith(
-            crossLiveStatus: CrossLiveStatus.failed,
-            errorMessage: 'Restream Live streaming failed',
-          );
-        } else if (status == RtmpStatus.idle) {
-          state = state.copyWith(crossLiveStatus: CrossLiveStatus.idle);
-        }
-      });
+      final uid = _repository.localUid;
+      if (uid == null) {
+        throw Exception('You are not connected to the channel (UID missing)');
+      }
 
-      await _repository.startRestreamLive();
+      if (platform == 'facebook') {
+        await _repository.startFacebookLive(state.channelName!, uid);
+      } else {
+        await _repository.startRestreamLive(state.channelName!, uid);
+      }
+      
+      state = state.copyWith(crossLiveStatus: CrossLiveStatus.connected);
+      _startStatusPolling();
     } catch (e) {
-      state = state.copyWith(
-        crossLiveStatus: CrossLiveStatus.failed,
-        errorMessage: 'Restream Live failed: $e',
-      );
+      state = state.copyWith(crossLiveStatus: CrossLiveStatus.failed, errorMessage: '$platform connection failed: $e');
     }
   }
 
   Future<void> stopCrossLive() async {
+    if (state.channelName == null) return;
+    
     try {
-      await _repository.stopRtmpStream();
+      await _repository.stopCrossLive(state.channelName!);
     } catch (_) {}
-    _rtmpSubscription?.cancel();
-    state = state.copyWith(crossLiveStatus: CrossLiveStatus.idle, rtmpUrl: null);
+    
+    _statusTimer?.cancel();
+    state = state.copyWith(crossLiveStatus: CrossLiveStatus.idle, platform: null);
+  }
+
+  void _startStatusPolling() {
+    _statusTimer?.cancel();
+    _statusTimer = Timer.periodic(const Duration(seconds: 10), (timer) async {
+      if (state.channelName == null || state.crossLiveStatus == CrossLiveStatus.idle) {
+        timer.cancel();
+        return;
+      }
+
+      try {
+        final status = await _repository.getCrossLiveStatus(state.channelName!);
+        if (status == 'connected') {
+          state = state.copyWith(crossLiveStatus: CrossLiveStatus.connected);
+        } else if (status == 'connecting') {
+          state = state.copyWith(crossLiveStatus: CrossLiveStatus.connecting);
+        } else if (status == 'failed') {
+          state = state.copyWith(crossLiveStatus: CrossLiveStatus.failed);
+          timer.cancel();
+        }
+      } catch (_) {
+        // Ignore polling errors
+      }
+    });
   }
 }
 

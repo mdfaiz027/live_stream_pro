@@ -1,5 +1,6 @@
 import 'package:get_it/get_it.dart';
 import 'package:live_stream_pro/features/live_streaming/data/datasources/remote/agora_remote_datasource.dart';
+import 'package:live_stream_pro/features/live_streaming/data/datasources/remote/backend/live_stream_backend_datasource.dart';
 import 'package:live_stream_pro/features/live_streaming/data/repositories/agora_repository_impl.dart';
 import 'package:live_stream_pro/features/live_streaming/domain/repositories/agora_repository.dart';
 
@@ -18,14 +19,21 @@ void setup() {
   // --- Features - Live Streaming ---
 
   // Remote Data source: The actual implementation that talks to Agora.
-  // We use registerLazySingleton so it's only created when first needed.
   sl.registerLazySingleton<AgoraRemoteDatasource>(
     () => AgoraRemoteDatasource(),
   );
 
+  // Backend Data source: For Cloud Media Push REST API
+  sl.registerLazySingleton<LiveStreamBackendDataSource>(
+    () => LiveStreamBackendDataSource(),
+  );
+
   // Repository: The bridge between Domain and Data layers.
-  // We register the interface (AgoraRepository) but provide the implementation (AgoraRepositoryImpl).
   sl.registerLazySingleton<AgoraRepository>(
-    () => AgoraRepositoryImpl(remoteDataSource: sl(), appConfig: sl()),
+    () => AgoraRepositoryImpl(
+      remoteDataSource: sl(),
+      backendDataSource: sl(),
+      appConfig: sl(),
+    ),
   );
 }

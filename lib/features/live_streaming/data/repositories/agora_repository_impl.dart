@@ -1,21 +1,22 @@
 import 'package:live_stream_pro/features/live_streaming/data/datasources/remote/agora_remote_datasource.dart';
+import 'package:live_stream_pro/features/live_streaming/data/datasources/remote/backend/live_stream_backend_datasource.dart';
 import 'package:live_stream_pro/features/live_streaming/domain/repositories/agora_repository.dart';
-import '../../domain/entities/rtmp_status.dart';
 
 import '../../../../core/config/app_config.dart';
 
-/// AgoraRepositoryImpl is the concrete implementation of the AgoraRepository interface.
-/// It bridges the Domain Layer (business rules) and the Data Layer (external SDKs).
-/// It coordinates the work by calling the appropriate methods in the Remote Datasource.
 class AgoraRepositoryImpl implements AgoraRepository {
   final AgoraRemoteDatasource remoteDataSource;
-  final AppConfig appConfig; // add
+  final LiveStreamBackendDataSource backendDataSource;
+  final AppConfig appConfig;
 
-  AgoraRepositoryImpl({required this.remoteDataSource, required this.appConfig});
+  AgoraRepositoryImpl({
+    required this.remoteDataSource,
+    required this.backendDataSource,
+    required this.appConfig,
+  });
 
   @override
   Future<void> initializeEngine(String appId) async {
-    // Delegates the initialization task to the remote datasource.
     await remoteDataSource.initialize(appId);
   }
 
@@ -24,19 +25,16 @@ class AgoraRepositoryImpl implements AgoraRepository {
     required String channelName,
     required bool isHost,
   }) async {
-    // Passes the channel details and user role to the remote datasource.
     await remoteDataSource.join(channelName: channelName, isHost: isHost);
   }
 
   @override
   Future<void> leaveChannel() async {
-    // Tells the datasource to leave the current channel.
     await remoteDataSource.leave();
   }
 
   @override
   Future<void> disposeEngine() async {
-    // Ensures resources are cleaned up in the datasource.
     remoteDataSource.dispose();
   }
 
@@ -47,27 +45,36 @@ class AgoraRepositoryImpl implements AgoraRepository {
   Stream<int> get onRemoteUserLeft => remoteDataSource.onRemoteUserLeft;
 
   @override
-  Future<void> startRtmpStream(String rtmpUrl) => remoteDataSource.startRtmpStream(rtmpUrl);
-  @override
-  Future<void> stopRtmpStream() => remoteDataSource.stopRtmpStream();
-  @override
-  Future<void> updateRtmpUrl(String newRtmpUrl) => remoteDataSource.updateRtmpUrl(newRtmpUrl);
-
-  @override
-  Stream<RtmpStatus> get onRtmpStatusChanged => remoteDataSource.onRtmpStatusChanged;
-
-  @override
-  Future<void> startFacebookLive() async {
-    final url = appConfig.facebookRtmpUrl;
-    await remoteDataSource.startRtmpStream(url);
+  Future<void> startFacebookLive(String channelName, int hostUid) async {
+    await backendDataSource.startMediaPush(
+      channelName: channelName,
+      rtmpUrl: appConfig.facebookRtmpUrl,
+      uid: hostUid,
+    );
   }
 
   @override
-  Future<void> startRestreamLive() async {
-    final url = appConfig.restreamRtmpUrl;
-    await remoteDataSource.startRtmpStream(url);
+  Future<void> startRestreamLive(String channelName, int hostUid) async {
+    await backendDataSource.startMediaPush(
+      channelName: channelName,
+      rtmpUrl: appConfig.restreamRtmpUrl,
+      uid: hostUid,
+    );
+  }
+
+  @override
+  Future<void> stopCrossLive(String channelName) async {
+    await backendDataSource.stopMediaPush(channelName: channelName);
+  }
+
+  @override
+  Future<String> getCrossLiveStatus(String channelName) async {
+    return await backendDataSource.getStreamStatus(channelName);
   }
 
   @override
   get engine => remoteDataSource.engine;
+
+  @override
+  int? get localUid => remoteDataSource.localUid;
 }

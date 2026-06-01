@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../providers/host_notifier.dart';
+import '../widgets/live_status_banner.dart';
 
 class HostScreen extends ConsumerStatefulWidget {
   const HostScreen({super.key});
@@ -29,6 +30,7 @@ class _HostScreenState extends ConsumerState<HostScreen> {
       appBar: AppBar(title: const Text(AppStrings.hostScreenTitle)),
       body: Column(
         children: [
+          const LiveStatusBanner(),
           // Local video area
           Expanded(
             child: hostState.isLive
@@ -150,8 +152,6 @@ class _HostScreenState extends ConsumerState<HostScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
-            _buildCrossLiveStatus(hostState.crossLiveStatus),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -183,22 +183,5 @@ class _HostScreenState extends ConsumerState<HostScreen> {
         ],
       ),
     );
-  }
-
-  Widget _buildCrossLiveStatus(CrossLiveStatus status) {
-    final platformName = _selectedPlatform == 'facebook' ? 'Facebook' : 'Restream';
-    switch (status) {
-      case CrossLiveStatus.idle:
-        return Text('$platformName: Not started');
-      case CrossLiveStatus.connecting:
-        return Text('$platformName: Connecting...',
-            style: const TextStyle(color: Colors.orange));
-      case CrossLiveStatus.connected:
-        return Text('$platformName: Live ✅',
-            style: const TextStyle(color: Colors.green));
-      case CrossLiveStatus.failed:
-        return Text('$platformName: Failed ❌',
-            style: const TextStyle(color: Colors.red));
-    }
   }
 }

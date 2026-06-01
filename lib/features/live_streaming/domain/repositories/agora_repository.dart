@@ -1,5 +1,3 @@
-import '../entities/rtmp_status.dart';
-
 /// AgoraRepository acts as a "Contract" or "Interface".
 /// It only defines the method signatures without any implementation details.
 /// This is part of the Domain Layer, defining the business rules for live streaming.
@@ -22,13 +20,16 @@ abstract class AgoraRepository {
   // Stream for remote user to leave (UID)
   Stream<int> get onRemoteUserLeft;
 
-  // RTMP methods
-  Future<void> startRtmpStream(String rtmpUrl);
-  Future<void> stopRtmpStream();
-  Future<void> updateRtmpUrl(String newRtmpUrl);
-  Future<void> startFacebookLive();
-  Future<void> startRestreamLive();
-  Stream<RtmpStatus> get onRtmpStatusChanged;
+  // RTMP methods (Migrated to Backend REST API)
+  Future<void> startFacebookLive(String channelName, int hostUid);
+  Future<void> startRestreamLive(String channelName, int hostUid);
+  Future<void> stopCrossLive(String channelName);
+  
+  // Status check
+  Future<String> getCrossLiveStatus(String channelName);
+
   /// Returns the current RtcEngine instance.
   dynamic get engine;
+
+  int? get localUid;
 }
