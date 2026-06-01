@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'core/constants/app_strings.dart';
 import 'core/di/injection_container.dart' as di;
+import 'core/theme/app_theme.dart';
 import 'core/routes/app_router.dart';
 
 void main() async {
@@ -20,10 +21,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp.router(
       title: AppStrings.appName,
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.premiumDark,
       routerConfig: appRouter,
     );
   }
