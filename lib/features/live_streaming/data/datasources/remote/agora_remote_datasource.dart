@@ -8,6 +8,7 @@ import '../../../../../core/constants/app_strings.dart';
 class AgoraRemoteDatasource {
   RtcEngine? _engine; // Main Agora engine instance
   int? _localUid;
+  Completer<int>? _joinCompleter;
 
   /// Controller to broadcast remote user IDs when they join the channel.
   final StreamController<int> _remoteUserController =
@@ -36,11 +37,24 @@ class AgoraRemoteDatasource {
       RtcEngineEventHandler(
         onJoinChannelSuccess: (connection, elapsed) {
           debugPrint('✅ onJoinChannelSuccess: connection=${connection.toJson()}');
-          debugPrint('📍 Local UID: ${connection.localUid}');
-          _localUid = connection.localUid;
+          final uid = connection.localUid;
+          debugPrint('📍 Local UID: $uid');
+          if (uid != null) {
+            _localUid = uid;
+            if (_joinCompleter != null && !_joinCompleter!.isCompleted) {
+              _joinCompleter!.complete(uid);
+            }
+          } else {
+            if (_joinCompleter != null && !_joinCompleter!.isCompleted) {
+              _joinCompleter!.completeError('Join success but UID is null');
+            }
+          }
         },
         onError: (err, msg) {
           debugPrint('❌ onError: err=$err, msg=$msg');
+          if (_joinCompleter != null && !_joinCompleter!.isCompleted) {
+            _joinCompleter!.completeError(msg);
+          }
         },
         onConnectionStateChanged: (connection, state, reason) {
           debugPrint('🔗 onConnectionStateChanged: state=$state, reason=$reason');
@@ -59,7 +73,7 @@ class AgoraRemoteDatasource {
 
   /// Core logic for joining a channel.
   /// [isHost] determines whether the user will stream video or just watch.
-  Future<void> join({required String channelName, required bool isHost}) async {
+  Future<void> join({required String channelName, required bool isHost, String? token}) async {
     final options = ChannelMediaOptions(
       // Set role to Broadcaster for host, and Audience for spectators.
       clientRoleType: isHost
@@ -74,8 +88,10 @@ class AgoraRemoteDatasource {
       autoSubscribeVideo: true, // Subscribe to all video streams
     );
 
+    _joinCompleter = Completer<int>();
+
     await _engine!.joinChannel(
-      token: '', // In production, tokens should be fetched from a secure server
+      token: token ?? '', // Use provided token or empty string
       channelId: channelName,
       uid: 0, // 0 allows Agora to assign a unique ID automatically
       options: options,
@@ -85,12 +101,16 @@ class AgoraRemoteDatasource {
       // Host should see their own preview after joining
       await _engine!.startPreview();
     }
+
+    // Wait for the actual join success to ensure localUid is set
+    await _joinCompleter!.future.timeout(const Duration(seconds: 10));
   }
 
   /// Leaves the channel and stops the video preview.
   Future<void> leave() async {
     await _engine?.leaveChannel();
     await _engine?.stopPreview();
+    _localUid = null;
   }
 
   /// Frees up resources when the app is closed or the engine is no longer needed.

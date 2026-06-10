@@ -98,8 +98,9 @@ class AudienceNotifier extends Notifier<AudienceState> {
         }
       });
 
-      // 3. Join the channel with isHost = false.
-      await _repository.joinChannel(channelName: channelName, isHost: false);
+      // 3. Fetch token and join the channel with isHost = false.
+      final token = await _repository.getAgoraToken(channelName: channelName);
+      await _repository.joinChannel(channelName: channelName, isHost: false, token: token);
 
       state = state.copyWith(isJoined: true, isLoading: false, channelName: channelName);
     } catch (e) {

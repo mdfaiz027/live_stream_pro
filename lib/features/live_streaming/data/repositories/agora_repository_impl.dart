@@ -21,11 +21,21 @@ class AgoraRepositoryImpl implements AgoraRepository {
   }
 
   @override
+  Future<String> getAgoraToken({required String channelName, int uid = 0}) async {
+    return await backendDataSource.getAgoraToken(channelName: channelName, uid: uid);
+  }
+
+  @override
   Future<void> joinChannel({
     required String channelName,
     required bool isHost,
+    String? token,
   }) async {
-    await remoteDataSource.join(channelName: channelName, isHost: isHost);
+    await remoteDataSource.join(
+      channelName: channelName,
+      isHost: isHost,
+      token: token,
+    );
   }
 
   @override

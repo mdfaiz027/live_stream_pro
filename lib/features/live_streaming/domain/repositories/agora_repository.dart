@@ -4,9 +4,11 @@
 abstract class AgoraRepository {
   /// Requirement to initialize the Agora engine.
   Future<void> initializeEngine(String appId);
-  
+
+  Future<String> getAgoraToken({required String channelName, int uid = 0});
+
   /// Requirement to join a channel as either a Host or an Audience member.
-  Future<void> joinChannel({required String channelName, required bool isHost});
+  Future<void> joinChannel({required String channelName, required bool isHost, String? token});
   
   /// Requirement to leave the current channel.
   Future<void> leaveChannel();

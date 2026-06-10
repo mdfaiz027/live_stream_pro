@@ -1,9 +1,35 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class LiveStreamBackendDataSource {
-  final String _baseUrl = dotenv.env['BACKEND_URL'] ?? 'http://localhost:8000/api/live';
+  String get _baseUrl {
+    final envUrl = dotenv.env['BACKEND_URL'];
+    if (envUrl != null && envUrl.isNotEmpty) {
+      return envUrl;
+    }
+
+    // Default fallback based on platform
+    if (Platform.isAndroid) {
+      return 'http://10.0.2.2:8000/api/live';
+    }
+    return 'http://localhost:8000/api/live';
+  }
+
+  Future<String> getAgoraToken({required String channelName, int uid = 0}) async {
+    final response = await http.get(
+      Uri.parse('$_baseUrl/token?channel_name=$channelName&uid=$uid'),
+    );
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      return data['token'] ?? '';
+    } else {
+      final data = jsonDecode(response.body);
+      throw Exception(data['error'] ?? 'Failed to fetch token');
+    }
+  }
 
   Future<void> startMediaPush({
     required String channelName,

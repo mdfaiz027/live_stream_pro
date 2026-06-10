@@ -3,7 +3,30 @@ from rest_framework.response import Response
 from rest_framework import status
 from django.conf import settings
 from .services.agora_media_push_service import AgoraMediaPushService
+from .services.agora_token_service import AgoraTokenService
 from .models import ActiveStream
+
+class GenerateTokenView(APIView):
+    def get(self, request):
+        channel_name = request.query_params.get('channel_name')
+        uid = request.query_params.get('uid', 0)
+
+        if not channel_name:
+            return Response({"error": "channel_name is required"}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not settings.AGORA_APP_CERTIFICATE:
+            return Response({"token": ""}, status=status.HTTP_200_OK)
+
+        try:
+            token = AgoraTokenService.generate_rtc_token(
+                settings.AGORA_APP_ID,
+                settings.AGORA_APP_CERTIFICATE,
+                channel_name,
+                int(uid)
+            )
+            return Response({"token": token}, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class StartMediaPushView(APIView):
     def post(self, request):

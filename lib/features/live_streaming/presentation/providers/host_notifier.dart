@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/di/injection_container.dart';
@@ -87,11 +88,20 @@ class HostNotifier extends Notifier<HostState> {
         final appId = dotenv.env['AGORA_APP_ID'] ?? '';
         if (appId.isEmpty) throw AppStrings.agoraAppIdMissing;
 
+        debugPrint('🚀 Initializing Agora Engine...');
         await _repository.initializeEngine(appId);
-        await _repository.joinChannel(channelName: channelName, isHost: true);
+
+        debugPrint('📡 Fetching token from backend for channel: $channelName');
+        final token = await _repository.getAgoraToken(channelName: channelName);
+        debugPrint('✅ Token received: ${token.isNotEmpty ? "SUCCESS" : "EMPTY"}');
+
+        debugPrint('🤝 Joining channel...');
+        await _repository.joinChannel(channelName: channelName, isHost: true, token: token);
+        debugPrint('✅ Successfully joined channel');
 
         state = state.copyWith(isLive: true, isLoading: false);
       } catch (e) {
+        debugPrint('❌ HostNotifier Error: $e');
         state = state.copyWith(isLoading: false, errorMessage: '${AppStrings.failedToStartStream}$e');
       }
     } else {
