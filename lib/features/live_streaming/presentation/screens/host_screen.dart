@@ -108,71 +108,78 @@ class _HostScreenState extends ConsumerState<HostScreen> {
 
           // 4. Interactive UI
           SafeArea(
-            child: Column(
-              children: [
-                // Header
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  child: Row(
+            child: CustomScrollView(
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Column(
                     children: [
-                      _CircleIconButton(
-                        icon: Icons.arrow_back_ios_new_rounded,
-                        onTap: () => Navigator.pop(context),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      // Header
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                        child: Row(
                           children: [
-                            Text(
-                              hostState.isLive ? AppStrings.liveCaps : AppStrings.setupStream.toUpperCase(),
-                              style: TextStyle(
-                                color: hostState.isLive ? AppColors.secondary : AppColors.textSecondary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 2.5,
-                                shadows: [
-                                  Shadow(color: Colors.black.withOpacity(0.5), blurRadius: 4, offset: const Offset(0, 2))
+                            _CircleIconButton(
+                              icon: Icons.arrow_back_ios_new_rounded,
+                              onTap: () => Navigator.pop(context),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    hostState.isLive ? AppStrings.liveCaps : AppStrings.setupStream.toUpperCase(),
+                                    style: TextStyle(
+                                      color: hostState.isLive ? AppColors.secondary : AppColors.textSecondary,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 2.5,
+                                      shadows: [
+                                        Shadow(color: Colors.black.withOpacity(0.5), blurRadius: 4, offset: const Offset(0, 2))
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    hostState.isLive ? '${AppStrings.channelLabel}${hostState.channelName}' : AppStrings.goLiveHost,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 20,
+                                      letterSpacing: -0.5,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
-                            Text(
-                              hostState.isLive ? '${AppStrings.channelLabel}${hostState.channelName}' : AppStrings.goLiveHost,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 20,
-                                letterSpacing: -0.5,
+                            if (hostState.isLive)
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: AppColors.accent.withOpacity(0.2),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: AppColors.accent.withOpacity(0.5)),
+                                ),
+                                child: const Icon(Icons.videocam_rounded, color: AppColors.accent, size: 20),
                               ),
-                            ),
                           ],
                         ),
                       ),
+
+                      // Status Banner
                       if (hostState.isLive)
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppColors.accent.withOpacity(0.2),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: AppColors.accent.withOpacity(0.5)),
-                          ),
-                          child: const Icon(Icons.videocam_rounded, color: AppColors.accent, size: 20),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                          child: LiveStatusBanner(),
                         ),
+
+                      const Spacer(),
+
+                      // Bottom Controls
+                      _buildControls(hostState),
                     ],
                   ),
                 ),
-
-                // Status Banner
-                if (hostState.isLive)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                    child: LiveStatusBanner(),
-                  ),
-
-                const Spacer(),
-
-                // Bottom Controls
-                _buildControls(hostState),
               ],
             ),
           ),
